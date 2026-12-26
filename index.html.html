@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flipper</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#201a52;--ice:#d9f1ff;--sky:#77c8f2;--punch:#ff5d73;--sun:#ffc83d}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:linear-gradient(var(--sky),var(--ice));font:600 16px Nunito,system-ui,sans-serif;color:var(--ink);overflow:auto}
+main{min-height:100%;max-width:430px;margin:auto;display:flex;flex-direction:column;justify-content:space-between;gap:18px;padding:calc(env(safe-area-inset-top) + 24px) 22px calc(env(safe-area-inset-bottom) + 18px)}
+h1{font:400 clamp(64px,22vw,96px)/1 "Lilita One",system-ui;text-align:center;transform:rotate(-4deg);text-shadow:0 5px 0 #fff}
+h2{font:400 26px "Lilita One",system-ui}
+#runner{width:min(62%,240px);align-self:center}
+#flip{transform-origin:100px 100px;animation:flip 2.4s ease-in-out infinite}
+@keyframes flip{0%,20%{transform:none}70%,100%{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#flip{animation:none}}
+section{display:none;flex-direction:column;gap:12px}
+section.on{display:flex;animation:in .25s}
+@keyframes in{from{opacity:0}}
+.card{background:#fff;border:3px solid var(--ink);border-radius:26px;padding:18px;box-shadow:0 7px 0 var(--ink)}
+input{width:100%;font:inherit;padding:13px;border:2px solid var(--ink);border-radius:12px;background:var(--ice);color:var(--ink)}
+button{font:400 20px "Lilita One",system-ui;padding:13px;border:3px solid var(--ink);border-radius:16px;background:var(--sun);color:var(--ink);touch-action:manipulation}
+button:disabled{opacity:.55}
+button.link{font:800 15px Nunito,system-ui;border:0;background:none;text-decoration:underline;padding:8px}
+#colors{display:flex;justify-content:space-between}
+#colors button{width:52px;height:52px;border-radius:50%;padding:0}
+#colors [aria-pressed=true]{outline:4px solid var(--ink);outline-offset:3px}
+#bar{height:18px;border:3px solid var(--ink);border-radius:20px;background:#fff;overflow:hidden}
+#fill{height:100%;width:0;background:var(--punch);transition:width .3s}
+#msg{min-height:1.4em;text-align:center;font-weight:800}
+.soon{background:#fff}
+</style></head><body>
+<main>
+<h1>Flipper</h1>
+<svg id="runner" viewBox="0 0 200 200" role="img" aria-label="Stick figure doing a flip">
+ <ellipse cx="100" cy="190" rx="52" ry="7" fill="#201a52" opacity=".15"/>
+ <g id="flip" fill="none" stroke="var(--player,#ff5d73)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="112" cy="45" r="22" fill="#fff"/>
+  <path d="M106 68 L90 116 M101 82 L68 92 L54 70 M101 82 L132 100 L154 84 M90 116 L122 138 L112 172 M90 116 L70 148 L38 144"/>
+ </g>
+</svg>
+<div>
+<section id="load" class="on"><p style="text-align:center">Warming up</p><div id="bar"><div id="fill"></div></div></section>
+
+<section id="pick" class="card"><h2>Pick your color</h2><div id="colors"></div>
+ <button id="next" disabled>Create account</button>
+ <button class="link" data-go="login">I already have an account</button></section>
+
+<section id="signup" class="card"><h2>Create your runner</h2>
+ <form id="fSign" style="display:contents">
+ <input id="nick" placeholder="Nickname" aria-label="Nickname" minlength="3" maxlength="16" pattern="[A-Za-z0-9_]+" title="Letters, numbers and _" required>
+ <input id="sEmail" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
+ <input id="sPass" type="password" placeholder="Password (8 or more)" aria-label="Password" autocomplete="new-password" minlength="8" required>
+ <button>Create account</button></form>
+ <button class="link" data-go="pick">Back</button></section>
+
+<section id="login" class="card"><h2>Log in</h2>
+ <form id="fLog" style="display:contents">
+ <input id="lEmail" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required>
+ <input id="lPass" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+ <button>Log in</button></form>
+ <button class="link" id="forgot">Reset password</button>
+ <button class="link" data-go="pick">Back</button></section>
+
+<section id="newpass" class="card"><h2>Choose a new password</h2>
+ <form id="fNew" style="display:contents">
+ <input id="nPass" type="password" aria-label="New password" autocomplete="new-password" minlength="8" required>
+ <button>Save password</button></form></section>
+
+<section id="menu"><h2 id="hello" style="text-align:center"></h2>
+ <button class="soon" disabled>Single player, coming soon</button>
+ <button class="soon" disabled>Multiplayer, coming soon</button>
+ <button class="link" id="out">Log out</button></section>
+<p id="msg" role="status"></p>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script>
+// Paste your project's two PUBLIC values here. Never use the secret or service_role key.
+const SUPABASE_URL = "https://tbtpwcjgnuuviemowfzl.supabase.co";
+const SUPABASE_KEY = "sb_publishable_gbs29KLawg0qQdqv9OMj4A_ODtWpNY1";
+
+const $ = id => document.getElementById(id);
+const COLORS = {Coral:"#ff5d73",Blue:"#2f6bff",Mint:"#12b886",Gold:"#f2a900",Grape:"#8b47d6"};
+const here = location.origin + location.pathname;
+let color = null, recovering = false, db = null;
+
+const say = t => $("msg").textContent = t || "";
+function show(id){
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === id));
+  say(db || id === "load" ? "" : "Accounts aren't connected yet. Add your Supabase values.");
+}
+const paint = name => $("runner").style.setProperty("--player", COLORS[name] || COLORS.Coral);
+
+for (const [name, hex] of Object.entries(COLORS)) {
+  const b = document.createElement("button");
+  b.style.background = hex; b.setAttribute("aria-label", name); b.setAttribute("aria-pressed", "false");
+  b.onclick = () => {
+    color = name; paint(name); $("next").disabled = false;
+    [...$("colors").children].forEach(c => c.setAttribute("aria-pressed", c === b));
+  };
+  $("colors").append(b);
+}
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+$("next").onclick = () => show("signup");
+
+if (SUPABASE_URL && SUPABASE_KEY && window.supabase) {
+  db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  db.auth.onAuthStateChange(e => { if (e === "PASSWORD_RECOVERY") { recovering = true; show("newpass"); } });
+}
+
+async function enter(){
+  const {data:{user}} = await db.auth.getUser();
+  if (!user) return show("pick");
+  const {data, error} = await db.from("flipper_profiles").select("nickname,color").eq("id", user.id).single();
+  show("menu");
+  if (error) return say("Couldn't load your profile. Check that the SQL setup was run.");
+  paint(data.color);
+  $("hello").textContent = "Welcome back, " + data.nickname + "!";
+}
+
+// Runs a form action once, with the button locked and errors shown.
+function handle(form, action){
+  $(form).onsubmit = async e => {
+    e.preventDefault();
+    if (!db) return say("Accounts aren't connected yet.");
+    const b = e.target.querySelector("button"); b.disabled = true; say("Working…");
+    try { await action(); } catch (err) { say(err.message); }
+    b.disabled = false;
+  };
+}
+handle("fSign", async () => {
+  const {data, error} = await db.auth.signUp({
+    email: $("sEmail").value, password: $("sPass").value,
+    options: {emailRedirectTo: here, data: {nickname: $("nick").value, color}}
+  });
+  if (error) throw new Error(error.message.includes("Database") ? "That nickname may be taken. Try another." : error.message);
+  if (data.session) await enter();
+  else { show("login"); say("Check your email to confirm, then log in."); }
+});
+handle("fLog", async () => {
+  const {error} = await db.auth.signInWithPassword({email: $("lEmail").value, password: $("lPass").value});
+  if (error) throw error;
+  await enter();
+});
+handle("fNew", async () => {
+  const {error} = await db.auth.updateUser({password: $("nPass").value});
+  if (error) throw error;
+  recovering = false; await enter(); say("Password saved.");
+});
+$("forgot").onclick = async () => {
+  if (!db) return say("Accounts aren't connected yet.");
+  if (!$("lEmail").value || !$("lEmail").checkValidity()) return say("Type your email above first.");
+  const {error} = await db.auth.resetPasswordForEmail($("lEmail").value, {redirectTo: here});
+  say(error ? error.message : "If that email has an account, a reset link is on its way.");
+};
+$("out").onclick = async () => { await db?.auth.signOut(); show("pick"); };
+
+let p = 0;
+const timer = setInterval(async () => {
+  $("fill").style.width = (p += 10) + "%";
+  if (p < 100) return;
+  clearInterval(timer);
+  if (recovering) return;
+  try { db ? await enter() : show("pick"); }
+  catch { show("pick"); say("Couldn't reach the server. Check your connection."); }
+}, 120);
+</script>
+</body></html>
